@@ -1,0 +1,11 @@
+import type { Metadata } from "next";
+import "./globals.css";
+
+export const metadata: Metadata = {
+  title: "SkillPath | Guía para aprender una skill",
+  description: "Convierte una intención de aprendizaje en una ruta práctica.",
+};
+
+export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  return <html lang="es"><body>{children}</body></html>;
+}

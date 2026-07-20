@@ -6,7 +6,7 @@ import type {
   LearningGoal,
   LearningProfile,
   LearningRoute,
-  PracticalChallenge,
+  Sprint,
 } from "./entities";
 
 export type GenerateDiagnosticRequest = {
@@ -30,8 +30,10 @@ export type GenerateLearningRouteResponse = {
 export type EvaluateEvidenceRequest = {
   routeId: string;
   sprintId: string;
+  skill: string;
+  professionalGoal: string;
+  sprint: Sprint;
   evidence: string;
-  challenge: PracticalChallenge;
 };
 
 export type EvaluateEvidenceResponse = {

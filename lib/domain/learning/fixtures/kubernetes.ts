@@ -47,18 +47,18 @@ export const kubernetesLearningProfile: LearningProfile = {
 
 export const kubernetesFirstChallenge: PracticalChallenge = {
   id: "cka-challenge-workloads",
-  title: "Deploy and troubleshoot a workload",
-  context: "A development team needs a resilient web workload running in a dedicated namespace.",
+  title: "Deploy a resilient workload with readiness checks",
+  context: "A development team needs a three-replica web Deployment that rolls out safely and only receives traffic when ready.",
   instructions: [
-    "Create the namespace and a Deployment with three replicas.",
-    "Expose the Deployment with a ClusterIP Service.",
-    "Introduce and diagnose one invalid image configuration, then restore the workload.",
+    "Create a Deployment with three replicas and a rolling update strategy.",
+    "Configure a readiness probe and expose the workload with a ClusterIP Service.",
+    "Demonstrate that an unready Pod is removed from Service endpoints.",
   ],
-  expectedEvidence: ["Resource manifests", "kubectl commands used", "A short troubleshooting explanation"],
+  expectedEvidence: ["Deployment and Service YAML", "kubectl verification commands and output", "A short readiness-failure explanation"],
   rubric: [
-    { id: "criterion-correctness", name: "Resource correctness", description: "Resources satisfy the requested state and recover successfully.", weight: 50 },
-    { id: "criterion-diagnosis", name: "Diagnosis", description: "The evidence identifies the failure from observable cluster data.", weight: 30 },
-    { id: "criterion-explanation", name: "Explanation", description: "The learner explains the remediation clearly and concisely.", weight: 20 },
+    { id: "deployment-correctness", name: "Deployment correctness", description: "The Deployment uses three replicas and a valid rolling update strategy.", weight: 40 },
+    { id: "readiness-check", name: "Readiness configuration", description: "The readiness probe targets the workload correctly.", weight: 35 },
+    { id: "verification", name: "Failure verification", description: "The evidence demonstrates that an unready Pod is removed from traffic.", weight: 25 },
   ],
 };
 
@@ -140,50 +140,117 @@ export const kubernetesLearningRoute: LearningRoute = {
 };
 
 export const kubernetesEvaluation: Evaluation = {
-  score: 58,
+  score: 70,
   mastery: "partial",
   criteria: [
-    { criterionId: "criterion-correctness", score: 75, feedback: "The final resources run correctly." },
-    { criterionId: "criterion-diagnosis", score: 35, feedback: "The diagnosis missed the most relevant Pod events." },
-    { criterionId: "criterion-explanation", score: 55, feedback: "The explanation is accurate but omits verification details." },
+    { criterionId: "deployment-correctness", score: 90, feedback: "The Deployment uses three replicas and a valid rolling update strategy." },
+    { criterionId: "readiness-check", score: 50, feedback: "The readiness probe references the wrong port and cannot verify the application endpoint." },
+    { criterionId: "verification", score: 65, feedback: "The evidence checks Pod status but does not show Service endpoints during the readiness failure." },
   ],
-  strengths: ["Creates core workload resources", "Recovers the Deployment"],
-  gaps: ["Evidence-driven troubleshooting", "Verification after remediation"],
-  feedback: "Repeat a shorter troubleshooting loop before advancing to networking scenarios.",
+  strengths: ["Correct three-replica Deployment", "Valid rolling update strategy"],
+  gaps: ["Readiness probe configuration", "Verification that unready Pods leave Service endpoints"],
+  feedback: "The workload structure is correct, but readiness configuration and observable traffic verification need focused practice.",
   decision: "ADD_REMEDIATION",
+};
+
+export const kubernetesPartialEvidence = `apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+spec:
+  replicas: 3
+  strategy:
+    type: RollingUpdate
+  template:
+    spec:
+      containers:
+        - name: web
+          image: nginx:1.27
+          ports:
+            - containerPort: 80
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: 8080
+
+kubectl rollout status deployment/web
+kubectl get pods
+
+The rollout completed with three Pods. I checked Pod status, but did not inspect Service endpoints while the readiness probe was failing.`;
+
+export const kubernetesSuccessfulEvidence = `The Deployment uses replicas: 3 and RollingUpdate with maxUnavailable: 1. The container serves port 80 and readinessProbe checks HTTP / on port 80.
+
+kubectl apply -f deployment.yaml -f service.yaml
+kubectl rollout status deployment/web
+kubectl get pods -l app=web
+kubectl get endpointslices -l kubernetes.io/service-name=web
+
+I temporarily changed the readiness path to /not-ready. The affected Pod reported Ready=False and its address disappeared from the EndpointSlice. After restoring the probe path, Ready returned to True and the address reappeared.`;
+
+export const kubernetesSuccessfulEvaluation: Evaluation = {
+  score: 90,
+  mastery: "mastered",
+  criteria: [
+    { criterionId: "deployment-correctness", score: 92, feedback: "The Deployment has three replicas and a safe rolling update strategy." },
+    { criterionId: "readiness-check", score: 88, feedback: "The readiness probe targets the application endpoint correctly." },
+    { criterionId: "verification", score: 90, feedback: "The EndpointSlice observation demonstrates removal and recovery." },
+  ],
+  strengths: ["Correct rollout configuration", "Observable readiness verification"],
+  gaps: ["The evidence could include timestamps for easier replay"],
+  feedback: "The submitted evidence demonstrates the requested behavior and supports continuing to the networking sprint.",
+  decision: "CONTINUE",
 };
 
 const remediationSprint: Sprint = {
   id: "cka-sprint-2-remediation",
   order: 2,
-  title: "Troubleshooting remediation",
-  objective: "Use events, status, and logs to diagnose workload failures systematically.",
-  competency: "Workload troubleshooting",
+  title: "Remediación — Readiness probes",
+  objective: "Configure readiness probes correctly and verify their effect on Service endpoints.",
+  competency: "Workload health checks",
   estimatedHours: 2,
   activities: [
-    { id: "activity-remediation", title: "Failure triage drills", description: "Diagnose three intentionally broken Pods using an evidence checklist.", type: "lab", estimatedMinutes: 90, expectedOutcome: "Three concise diagnosis and verification records." },
-    { id: "activity-remediation-review", title: "Triage explanation", description: "Explain the evidence order used to isolate each failure.", type: "explanation", estimatedMinutes: 30, expectedOutcome: "A repeatable troubleshooting sequence." },
+    { id: "activity-remediation", title: "Readiness probe review", description: "Review probe ports, paths, timing, and failure thresholds.", type: "reading", estimatedMinutes: 30, expectedOutcome: "A correction checklist for readiness probes." },
+    { id: "activity-remediation-review", title: "Endpoint removal lab", description: "Break and restore a probe while observing Pod readiness and EndpointSlices.", type: "lab", estimatedMinutes: 90, expectedOutcome: "A reproducible record of endpoint removal and recovery." },
   ],
   challenge: {
     id: "cka-challenge-remediation",
-    title: "Diagnose two failing Pods",
-    context: "Two workloads fail for different reasons and must be restored without replacing their requirements.",
-    instructions: ["Diagnose each failure from cluster evidence.", "Apply the smallest correction and verify readiness."],
-    expectedEvidence: ["Diagnosis for each Pod", "Correction commands", "Readiness verification"],
+    title: "Correct and verify a readiness probe",
+    context: "A Pod remains running but must not receive traffic until its application endpoint is ready.",
+    instructions: ["Correct the readiness probe configuration.", "Force a readiness failure and verify EndpointSlice membership before restoring it."],
+    expectedEvidence: ["Corrected YAML", "Pod readiness output", "EndpointSlice output before and after recovery"],
     rubric: [
-      { id: "remediation-evidence", name: "Evidence use", description: "Uses relevant events, status, and logs.", weight: 60 },
-      { id: "remediation-verification", name: "Verification", description: "Demonstrates that both workloads are healthy.", weight: 40 },
+      { id: "remediation-evidence", name: "Probe correction", description: "Uses the correct application path and port.", weight: 60 },
+      { id: "remediation-verification", name: "Traffic verification", description: "Demonstrates endpoint removal and recovery.", weight: 40 },
     ],
   },
-  status: "remediation",
+  status: "active",
 };
 
 export const kubernetesAdaptationResult: AdaptationResult = {
   decision: "ADD_REMEDIATION",
-  reason: "The learner completed the workload but did not demonstrate a repeatable evidence-driven troubleshooting process.",
-  targetCompetency: "Workload troubleshooting",
+  reason: "The workload is mostly correct, but the readiness probe and traffic verification need focused practice before networking.",
+  targetCompetency: "Workload health checks",
+  gaps: kubernetesEvaluation.gaps,
   originalNextSprint: networkingSprint,
   adaptedNextSprint: remediationSprint,
+  recommendedAction: "Complete the readiness remediation sprint, then continue to Services and cluster networking.",
+};
+
+export const kubernetesAdaptedLearningRoute: LearningRoute = {
+  ...kubernetesLearningRoute,
+  sprints: [
+    { ...workloadSprint, status: "completed" },
+    remediationSprint,
+    { ...networkingSprint, order: 3, status: "locked" },
+    { ...administrationSprint, order: 4, status: "locked" },
+  ],
+};
+
+export const kubernetesBeforeAfter = {
+  originalNextSprint: networkingSprint,
+  detectedGap: kubernetesEvaluation.gaps[0],
+  adaptedNextSprint: remediationSprint,
+  updatedRoute: kubernetesAdaptedLearningRoute,
 };
 
 export const kubernetesDemoFixture = {
@@ -194,6 +261,10 @@ export const kubernetesDemoFixture = {
   profile: kubernetesLearningProfile,
   route: kubernetesLearningRoute,
   firstChallenge: kubernetesFirstChallenge,
+  partialEvidence: kubernetesPartialEvidence,
+  successfulEvidence: kubernetesSuccessfulEvidence,
   evaluation: kubernetesEvaluation,
+  successfulEvaluation: kubernetesSuccessfulEvaluation,
   adaptation: kubernetesAdaptationResult,
+  beforeAfter: kubernetesBeforeAfter,
 };

@@ -4,6 +4,7 @@ import { generateDiagnosticRequestSchema, generateDiagnosticResponseSchema } fro
 import { buildDiagnosticQuestionsPrompt } from "@/lib/server/learning/prompts";
 import { validateDiagnosticQuestionsOutput } from "@/lib/server/learning/validation";
 import { createOpenAiJsonSchema, logOpenAiFailure, OpenAiRequestError, requestStructuredOpenAiOutput } from "@/lib/server/openai/responses";
+import { OPENAI_TIMEOUT_MS } from "@/lib/server/openai/operation-config";
 
 const diagnosticJsonSchema = createOpenAiJsonSchema(generateDiagnosticResponseSchema);
 
@@ -27,11 +28,11 @@ export async function POST(request: Request) {
       schemaName: "diagnostic_questions",
       jsonSchema: diagnosticJsonSchema,
       maxOutputTokens: 4000,
-      timeoutMs: 30_000,
+      timeoutMs: OPENAI_TIMEOUT_MS.diagnosticQuestions,
     });
     const validated = validateDiagnosticQuestionsOutput(result.output);
     if (!validated.success) {
-      const error = new OpenAiRequestError("schema_validation_failed", "OpenAI generó preguntas que no cumplen la estructura esperada.", 502, 200, result.requestId);
+      const error = new OpenAiRequestError("schema_validation_failed", "OpenAI generó preguntas que no cumplen la estructura esperada.", 502, 200, result.requestId, result.telemetry);
       logOpenAiFailure("generate_diagnostic_questions", error);
       return NextResponse.json({ error: error.publicMessage }, { status: error.responseStatus });
     }

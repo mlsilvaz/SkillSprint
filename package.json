@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
-    "test": "node --import tsx --test tests/learning-domain.test.ts tests/learning-api.test.ts"
+    "test": "node --import tsx --test tests/learning-domain.test.ts tests/learning-api.test.ts tests/evidence-evaluation.test.ts tests/evaluate-evidence-api.test.ts tests/openai-responses.test.ts"
   },
   "dependencies": {
     "next": "latest",

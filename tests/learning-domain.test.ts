@@ -19,6 +19,7 @@ import {
   diagnosticQuestionSchema,
   diagnosticResultSchema,
   evaluationSchema,
+  generatedLearningRouteSchema,
   learningGoalSchema,
   learningProfileSchema,
   learningRouteSchema,
@@ -43,14 +44,14 @@ describe("adaptive learning domain schemas", () => {
     assert.equal(learningRouteSchema.safeParse({ ...kubernetesLearningRoute, sprints: [] }).success, false);
   });
 
-  test("rejects a route with more than six sprints", () => {
-    const sprints = Array.from({ length: 7 }, (_, index) => ({
+  test("rejects a newly generated route with more than four sprints", () => {
+    const sprints = Array.from({ length: 5 }, (_, index) => ({
       ...structuredClone(kubernetesLearningRoute.sprints[0]),
       id: `sprint-${index + 1}`,
       order: index + 1,
       status: index === 0 ? "active" as const : "locked" as const,
     }));
-    assert.equal(learningRouteSchema.safeParse({ ...kubernetesLearningRoute, sprints }).success, false);
+    assert.equal(generatedLearningRouteSchema.safeParse({ ...kubernetesLearningRoute, sprints }).success, false);
   });
 
   test("rejects a route with two active sprints", () => {
@@ -61,7 +62,7 @@ describe("adaptive learning domain schemas", () => {
 
   test("rejects a rubric whose weights do not total 100", () => {
     const challenge = structuredClone(kubernetesFirstChallenge);
-    challenge.rubric[0].weight = 40;
+    challenge.rubric[0].weight = 30;
     assert.equal(practicalChallengeSchema.safeParse(challenge).success, false);
   });
 

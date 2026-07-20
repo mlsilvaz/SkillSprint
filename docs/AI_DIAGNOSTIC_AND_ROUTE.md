@@ -77,7 +77,7 @@ The implementation reuses `lib/domain/learning`:
 - `legacy-adapter.ts` remains available to old UI consumers.
 - `fixtures/kubernetes.ts` supplies deterministic demo and test data.
 
-The phase adds API-level schemas without duplicating domain entities. Generated routes additionally enforce three to six sprints, first sprint active, later sprints locked, two to five activities per sprint, consecutive order, unique IDs, and valid rubrics.
+The phase adds API-level schemas without duplicating domain entities. Generated routes additionally enforce three or four sprints, first sprint active, later sprints locked, two or three activities per sprint, consecutive order, unique IDs, and valid rubrics.
 
 ### OpenAI boundary
 
@@ -143,10 +143,10 @@ No alternate model or simulated route is returned after failure.
 - State is held only in React memory and is lost on refresh.
 - There is no authentication, persistence, or learner history.
 - Diagnostic questions and routes require live OpenAI access.
-- The application does not yet accept practical evidence.
-- Evaluation and adaptation contracts exist, but no endpoint or engine implements them.
+- Practical evidence is handled by the phase-three `/api/evaluate-evidence` flow documented in `EVIDENCE_EVALUATION_AND_ADAPTATION.md`.
+- Evaluation and adaptation now run in memory; neither is persisted remotely.
 - The legacy daily API branch remains temporarily available.
 
-## Pending evaluation and adaptation work
+## Evaluation and adaptation follow-up
 
-The next phase should add evidence submission linked to route, sprint, and challenge IDs; structured rubric-based evaluation; deterministic mastery and transition checks; and an auditable adaptation result. It must not let the model directly mutate route state.
+Evidence submission, structured rubric evaluation, deterministic mastery, transition checks, and explainable adaptation are implemented. A later phase should add durable, auditable persistence without allowing the model to mutate route state directly.

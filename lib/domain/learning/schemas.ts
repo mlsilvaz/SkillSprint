@@ -109,7 +109,7 @@ export const learningRouteSchema = z.object({
   finalOutcome: requiredTextSchema,
   estimatedWeeks: z.number().int().positive(),
   competencies: textListSchema.min(1),
-  sprints: z.array(sprintSchema).min(1).max(6),
+  sprints: z.array(sprintSchema).min(1).max(12),
   createdAt: z.string().datetime({ offset: true }),
 }).strict().superRefine((route, context) => {
   if (route.sprints.filter((sprint) => sprint.status === "active").length > 1) {
@@ -146,9 +146,12 @@ export const evaluationSchema = z.object({
 export const adaptationResultSchema = z.object({
   decision: adaptationDecisionSchema,
   reason: requiredTextSchema,
-  targetCompetency: requiredTextSchema.optional(),
+  targetCompetency: requiredTextSchema,
+  gaps: textListSchema,
   originalNextSprint: sprintSchema.optional(),
   adaptedNextSprint: sprintSchema.optional(),
+  recommendedAction: requiredTextSchema,
+  routeCompleted: z.boolean().optional(),
 }).strict();
 
 export const diagnosticQuestionsSchema = z.array(diagnosticQuestionSchema).min(3).max(5).superRefine((questions, context) => {
@@ -171,10 +174,30 @@ export const diagnosticAnswersSchema = z.array(diagnosticAnswerSchema).min(3).ma
   }
 });
 
-export const generatedLearningRouteSchema = learningRouteSchema.superRefine((route, context) => {
-  if (route.sprints.length < 3) {
-    context.addIssue({ code: "custom", path: ["sprints"], message: "La ruta generada debe incluir al menos tres sprints." });
-  }
+const generatedDiagnosticResultSchema = diagnosticResultSchema.extend({
+  strengths: textListSchema.min(1).max(4),
+  gaps: textListSchema.min(1).max(4),
+  priorityCompetencies: textListSchema.min(1).max(5),
+});
+
+const generatedLearningProfileSchema = learningProfileSchema.extend({
+  diagnostic: generatedDiagnosticResultSchema,
+});
+
+const generatedPracticalChallengeSchema = practicalChallengeSchema.extend({
+  instructions: textListSchema.min(1).max(5),
+  expectedEvidence: textListSchema.min(1).max(4),
+  rubric: rubricSchema.min(2).max(4),
+});
+
+const generatedSprintSchema = sprintSchema.extend({
+  activities: z.array(learningActivitySchema).min(2).max(3),
+  challenge: generatedPracticalChallengeSchema,
+});
+
+export const generatedLearningRouteSchema = learningRouteSchema.safeExtend({
+  sprints: z.array(generatedSprintSchema).min(3).max(4),
+}).superRefine((route, context) => {
 
   route.sprints.forEach((sprint, index) => {
     const expectedStatus = index === 0 ? "active" : "locked";
@@ -198,6 +221,32 @@ export const generateLearningRouteRequestSchema = z.object({
 }).strict();
 
 export const generateLearningRouteResponseSchema = z.object({
-  profile: learningProfileSchema,
+  profile: generatedLearningProfileSchema,
   route: generatedLearningRouteSchema,
+}).strict();
+
+export const evidenceSchema = z.string()
+  .min(20, "La evidencia debe tener al menos 20 caracteres.")
+  .max(15_000, "La evidencia no puede superar 15.000 caracteres.")
+  .refine((value) => value.trim().length >= 20, "La evidencia debe contener al menos 20 caracteres útiles.");
+
+export const evaluateEvidenceRequestSchema = z.object({
+  routeId: identifierSchema,
+  sprintId: identifierSchema,
+  skill: z.string().trim().min(3).max(120),
+  professionalGoal: z.string().trim().min(10).max(500),
+  sprint: sprintSchema,
+  evidence: evidenceSchema,
+}).strict().superRefine((request, context) => {
+  if (request.sprintId !== request.sprint.id) {
+    context.addIssue({ code: "custom", path: ["sprintId"], message: "El sprint no coincide con sprintId." });
+  }
+  if (request.sprint.status !== "active") {
+    context.addIssue({ code: "custom", path: ["sprint", "status"], message: "Solo se puede evaluar el sprint activo." });
+  }
+});
+
+export const evaluateEvidenceResponseSchema = z.object({
+  evaluation: evaluationSchema,
+  adaptation: adaptationResultSchema,
 }).strict();

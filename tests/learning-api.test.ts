@@ -90,7 +90,7 @@ describe("adaptive learning route contracts", () => {
 
   test("rejects a rubric whose weights do not total 100", () => {
     const route = structuredClone(kubernetesLearningRoute);
-    route.sprints[0].challenge.rubric[0].weight = 40;
+    route.sprints[0].challenge.rubric[0].weight = 30;
     assert.equal(generateLearningRouteResponseSchema.safeParse({ profile: kubernetesLearningProfile, route }).success, false);
   });
 

@@ -13,6 +13,7 @@ export type OpenAiFailureCategory =
   | "network_error"
   | "http_error"
   | "invalid_response_json"
+  | "incomplete_response"
   | "missing_output"
   | "invalid_generated_json"
   | "schema_validation_failed";
@@ -24,11 +25,25 @@ export class OpenAiRequestError extends Error {
     public readonly responseStatus: number,
     public readonly openAiStatus?: number,
     public readonly requestId?: string,
+    public readonly telemetry?: OpenAiTelemetry,
   ) {
     super(category);
     this.name = "OpenAiRequestError";
   }
 }
+
+export type OpenAiTelemetry = {
+  model: string;
+  durationMs: number;
+  status?: number;
+  requestId?: string;
+  responseStatus?: string;
+  incompleteReason?: string;
+  inputTokens?: number;
+  outputTokens?: number;
+  reasoningTokens?: number;
+  totalTokens?: number;
+};
 
 export function extractOpenAiOutputText(response: unknown): string | null {
   if (!response || typeof response !== "object") return null;
@@ -75,30 +90,108 @@ export function createOpenAiJsonSchema(schema: z.ZodType): Record<string, unknow
 export function logOpenAiFailure(operation: string, error: OpenAiRequestError, details: Record<string, unknown> = {}) {
   console.error("OpenAI request failed", {
     operation,
+    model: error.telemetry?.model,
+    durationMs: error.telemetry?.durationMs,
     category: error.category,
-    status: error.openAiStatus,
-    requestId: error.requestId,
+    errorCategory: error.category,
+    status: error.openAiStatus ?? error.telemetry?.status,
+    requestId: error.requestId ?? error.telemetry?.requestId,
+    responseStatus: error.telemetry?.responseStatus,
+    incompleteReason: error.telemetry?.incompleteReason,
+    inputTokens: error.telemetry?.inputTokens,
+    outputTokens: error.telemetry?.outputTokens,
+    reasoningTokens: error.telemetry?.reasoningTokens,
+    totalTokens: error.telemetry?.totalTokens,
     ...details,
   });
 }
 
-type StructuredOutputRequest = {
+export type StructuredOutputRequest = {
   operation: string;
   input: OpenAiInputMessage[];
   schemaName: string;
   jsonSchema: Record<string, unknown>;
   maxOutputTokens: number;
   timeoutMs: number;
+  reasoningEffort?: "none" | "minimal" | "low" | "medium" | "high" | "xhigh";
+  textVerbosity?: "low" | "medium" | "high";
   fetchImplementation?: typeof fetch;
 };
 
-export async function requestStructuredOpenAiOutput(options: StructuredOutputRequest): Promise<{ output: unknown; requestId?: string }> {
+type OpenAiResponseMetadata = {
+  status?: unknown;
+  incomplete_details?: { reason?: unknown } | null;
+  model?: unknown;
+  usage?: {
+    input_tokens?: unknown;
+    output_tokens?: unknown;
+    output_tokens_details?: { reasoning_tokens?: unknown } | null;
+    total_tokens?: unknown;
+  } | null;
+};
+
+function optionalNumber(value: unknown): number | undefined {
+  return typeof value === "number" && Number.isFinite(value) ? value : undefined;
+}
+
+function buildTelemetry(
+  model: string,
+  startedAt: number,
+  response?: Response,
+  payload?: unknown,
+): OpenAiTelemetry {
+  const metadata = payload && typeof payload === "object" ? payload as OpenAiResponseMetadata : undefined;
+  const responseStatus = typeof metadata?.status === "string" ? metadata.status : undefined;
+  const incompleteReason = typeof metadata?.incomplete_details?.reason === "string"
+    ? metadata.incomplete_details.reason.slice(0, 120)
+    : undefined;
+  const responseModel = typeof metadata?.model === "string" ? metadata.model : model;
+
+  return {
+    model: responseModel,
+    durationMs: Date.now() - startedAt,
+    status: response?.status,
+    requestId: response?.headers.get("x-request-id") || undefined,
+    responseStatus,
+    incompleteReason,
+    inputTokens: optionalNumber(metadata?.usage?.input_tokens),
+    outputTokens: optionalNumber(metadata?.usage?.output_tokens),
+    reasoningTokens: optionalNumber(metadata?.usage?.output_tokens_details?.reasoning_tokens),
+    totalTokens: optionalNumber(metadata?.usage?.total_tokens),
+  };
+}
+
+export function buildStructuredOpenAiRequestBody(options: StructuredOutputRequest, model: string): Record<string, unknown> {
+  return {
+    model,
+    input: options.input,
+    max_output_tokens: options.maxOutputTokens,
+    ...(options.reasoningEffort ? { reasoning: { effort: options.reasoningEffort } } : {}),
+    text: {
+      ...(options.textVerbosity ? { verbosity: options.textVerbosity } : {}),
+      format: { type: "json_schema", name: options.schemaName, strict: true, schema: options.jsonSchema },
+    },
+  };
+}
+
+function incompleteResponseMessage(reason: string | undefined): string {
+  if (reason === "max_output_tokens") {
+    return "OpenAI no completó la generación porque alcanzó el límite de salida. Inténtalo de nuevo.";
+  }
+  if (reason === "content_filter") {
+    return "OpenAI no completó la generación porque el contenido fue restringido. Revisa los datos e inténtalo de nuevo.";
+  }
+  return "OpenAI no completó la generación. Inténtalo de nuevo.";
+}
+
+export async function requestStructuredOpenAiOutput(options: StructuredOutputRequest): Promise<{ output: unknown; requestId?: string; telemetry?: OpenAiTelemetry }> {
   const apiKey = process.env.OPENAI_API_KEY?.trim();
   if (!apiKey) {
     throw new OpenAiRequestError("missing_api_key", "La generación con IA no está configurada en el servidor.", 500);
   }
 
   const model = process.env.OPENAI_MODEL?.trim() || "gpt-5.6";
+  const startedAt = Date.now();
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), options.timeoutMs);
   let response: Response;
@@ -108,18 +201,27 @@ export async function requestStructuredOpenAiOutput(options: StructuredOutputReq
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
       signal: controller.signal,
-      body: JSON.stringify({
-        model,
-        input: options.input,
-        max_output_tokens: options.maxOutputTokens,
-        text: { format: { type: "json_schema", name: options.schemaName, strict: true, schema: options.jsonSchema } },
-      }),
+      body: JSON.stringify(buildStructuredOpenAiRequestBody(options, model)),
     });
   } catch (error) {
     if (controller.signal.aborted || (error instanceof Error && error.name === "AbortError")) {
-      throw new OpenAiRequestError("timeout", "OpenAI tardó demasiado en responder. Inténtalo de nuevo.", 504);
+      throw new OpenAiRequestError(
+        "timeout",
+        "OpenAI tardó demasiado en responder. Inténtalo de nuevo.",
+        504,
+        undefined,
+        undefined,
+        buildTelemetry(model, startedAt),
+      );
     }
-    throw new OpenAiRequestError("network_error", "No fue posible comunicarse con OpenAI. Inténtalo de nuevo.", 502);
+    throw new OpenAiRequestError(
+      "network_error",
+      "No fue posible comunicarse con OpenAI. Inténtalo de nuevo.",
+      502,
+      undefined,
+      undefined,
+      buildTelemetry(model, startedAt),
+    );
   } finally {
     clearTimeout(timeout);
   }
@@ -127,26 +229,68 @@ export async function requestStructuredOpenAiOutput(options: StructuredOutputReq
   const requestId = response.headers.get("x-request-id") || undefined;
   if (!response.ok) {
     const mapped = mapOpenAiHttpError(response.status);
-    throw new OpenAiRequestError("http_error", mapped.message, mapped.responseStatus, response.status, requestId);
+    throw new OpenAiRequestError(
+      "http_error",
+      mapped.message,
+      mapped.responseStatus,
+      response.status,
+      requestId,
+      buildTelemetry(model, startedAt, response),
+    );
   }
 
   let responsePayload: unknown;
   try {
     responsePayload = await response.json();
   } catch {
-    throw new OpenAiRequestError("invalid_response_json", "OpenAI devolvió una respuesta sin contenido válido.", 502, response.status, requestId);
+    throw new OpenAiRequestError(
+      "invalid_response_json",
+      "OpenAI devolvió una respuesta sin contenido válido.",
+      502,
+      response.status,
+      requestId,
+      buildTelemetry(model, startedAt, response),
+    );
+  }
+
+  const telemetry = buildTelemetry(model, startedAt, response, responsePayload);
+  if (telemetry.responseStatus === "incomplete") {
+    throw new OpenAiRequestError(
+      "incomplete_response",
+      incompleteResponseMessage(telemetry.incompleteReason),
+      502,
+      response.status,
+      requestId,
+      telemetry,
+    );
   }
 
   const outputText = extractOpenAiOutputText(responsePayload);
   if (!outputText) {
-    throw new OpenAiRequestError("missing_output", "OpenAI devolvió una respuesta sin contenido válido.", 502, response.status, requestId);
+    throw new OpenAiRequestError(
+      "missing_output",
+      "OpenAI devolvió una respuesta sin contenido válido.",
+      502,
+      response.status,
+      requestId,
+      telemetry,
+    );
   }
 
   try {
-    return { output: parseOpenAiJson(outputText), requestId };
+    const output = parseOpenAiJson(outputText);
+    console.info("OpenAI request completed", { operation: options.operation, errorCategory: null, ...telemetry });
+    return { output, requestId, telemetry };
   } catch (error) {
     if (error instanceof OpenAiRequestError) {
-      throw new OpenAiRequestError(error.category, error.publicMessage, error.responseStatus, response.status, requestId);
+      throw new OpenAiRequestError(
+        error.category,
+        error.publicMessage,
+        error.responseStatus,
+        response.status,
+        requestId,
+        telemetry,
+      );
     }
     throw error;
   }

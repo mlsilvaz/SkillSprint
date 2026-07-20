@@ -124,7 +124,10 @@ export type Evaluation = {
 export type AdaptationResult = {
   decision: AdaptationDecision;
   reason: string;
-  targetCompetency?: string;
+  targetCompetency: string;
+  gaps: string[];
   originalNextSprint?: Sprint;
   adaptedNextSprint?: Sprint;
+  recommendedAction: string;
+  routeCompleted?: boolean;
 };

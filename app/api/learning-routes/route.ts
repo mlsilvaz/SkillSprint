@@ -6,6 +6,7 @@ import { legacyLearningRouteSchema, legacyRouteRequestSchema, buildLegacyLearnin
 import { buildLearningRoutePrompt } from "@/lib/server/learning/prompts";
 import { validateLearningRouteOutput } from "@/lib/server/learning/validation";
 import { createOpenAiJsonSchema, logOpenAiFailure, OpenAiRequestError, requestStructuredOpenAiOutput } from "@/lib/server/openai/responses";
+import { ADAPTIVE_LEARNING_ROUTE_OPENAI_CONFIG, OPENAI_TIMEOUT_MS } from "@/lib/server/openai/operation-config";
 
 const adaptiveRouteJsonSchema = createOpenAiJsonSchema(generateLearningRouteResponseSchema);
 const legacyRouteJsonSchema = createOpenAiJsonSchema(legacyLearningRouteSchema);
@@ -28,12 +29,11 @@ async function generateAdaptiveRoute(input: ReturnType<typeof generateLearningRo
       input: buildLearningRoutePrompt(input, createdAt),
       schemaName: "adaptive_learning_route",
       jsonSchema: adaptiveRouteJsonSchema,
-      maxOutputTokens: 16_000,
-      timeoutMs: 60_000,
+      ...ADAPTIVE_LEARNING_ROUTE_OPENAI_CONFIG,
     });
     const validated = validateLearningRouteOutput(result.output, input, createdAt);
     if (!validated.success) {
-      const error = new OpenAiRequestError("schema_validation_failed", "OpenAI generó un diagnóstico o una ruta que no cumple la estructura esperada.", 502, 200, result.requestId);
+      const error = new OpenAiRequestError("schema_validation_failed", "OpenAI generó un diagnóstico o una ruta que no cumple la estructura esperada.", 502, 200, result.requestId, result.telemetry);
       logOpenAiFailure(operation, error);
       return NextResponse.json({ error: error.publicMessage }, { status: error.responseStatus });
     }
@@ -54,11 +54,11 @@ async function generateLegacyRoute(input: RouteRequest) {
       schemaName: "legacy_learning_route",
       jsonSchema: legacyRouteJsonSchema,
       maxOutputTokens: Math.min(12_000, input.durationDays * 420),
-      timeoutMs: 60_000,
+      timeoutMs: OPENAI_TIMEOUT_MS.legacyLearningRoute,
     });
     const route = validateLegacyLearningRoute(result.output, input);
     if (!route) {
-      const error = new OpenAiRequestError("schema_validation_failed", "OpenAI generó una ruta que no cumple la estructura esperada.", 502, 200, result.requestId);
+      const error = new OpenAiRequestError("schema_validation_failed", "OpenAI generó una ruta que no cumple la estructura esperada.", 502, 200, result.requestId, result.telemetry);
       logOpenAiFailure(operation, error);
       return NextResponse.json({ error: error.publicMessage }, { status: error.responseStatus });
     }

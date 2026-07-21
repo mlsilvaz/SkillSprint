@@ -10,8 +10,8 @@ import {
   SPRINT_STATUSES,
 } from "./entities";
 
-const identifierSchema = z.string().trim().min(1, "El identificador es obligatorio.").max(120);
-const requiredTextSchema = z.string().trim().min(1, "El texto no puede estar vacío.");
+const identifierSchema = z.string().trim().min(1, "The identifier is required.").max(120);
+const requiredTextSchema = z.string().trim().min(1, "Text cannot be empty.");
 const textListSchema = z.array(requiredTextSchema);
 
 export const declaredLevelSchema = z.enum(DECLARED_LEVELS);
@@ -76,7 +76,7 @@ export const evaluationCriterionSchema = z.object({
 export const rubricSchema = z.array(evaluationCriterionSchema).min(1).superRefine((criteria, context) => {
   const totalWeight = criteria.reduce((total, criterion) => total + criterion.weight, 0);
   if (Math.abs(totalWeight - 100) > 0.001) {
-    context.addIssue({ code: "custom", message: "Los pesos de la rúbrica deben sumar 100." });
+    context.addIssue({ code: "custom", message: "Rubric weights must add up to 100." });
   }
 });
 
@@ -113,17 +113,17 @@ export const learningRouteSchema = z.object({
   createdAt: z.string().datetime({ offset: true }),
 }).strict().superRefine((route, context) => {
   if (route.sprints.filter((sprint) => sprint.status === "active").length > 1) {
-    context.addIssue({ code: "custom", path: ["sprints"], message: "Solo un sprint puede estar activo." });
+    context.addIssue({ code: "custom", path: ["sprints"], message: "Only one sprint can be active." });
   }
 
   const ids = route.sprints.map((sprint) => sprint.id);
   if (new Set(ids).size !== ids.length) {
-    context.addIssue({ code: "custom", path: ["sprints"], message: "Los identificadores de sprint deben ser únicos." });
+    context.addIssue({ code: "custom", path: ["sprints"], message: "Sprint identifiers must be unique." });
   }
 
   const sortedOrders = route.sprints.map((sprint) => sprint.order).sort((left, right) => left - right);
   if (sortedOrders.some((order, index) => order !== index + 1)) {
-    context.addIssue({ code: "custom", path: ["sprints"], message: "El orden de los sprints debe ser consecutivo y comenzar en 1." });
+    context.addIssue({ code: "custom", path: ["sprints"], message: "Sprint order must be consecutive and begin at 1." });
   }
 });
 
@@ -157,12 +157,12 @@ export const adaptationResultSchema = z.object({
 export const diagnosticQuestionsSchema = z.array(diagnosticQuestionSchema).min(3).max(5).superRefine((questions, context) => {
   const ids = questions.map((question) => question.id);
   if (new Set(ids).size !== ids.length) {
-    context.addIssue({ code: "custom", message: "Los identificadores de las preguntas deben ser únicos." });
+    context.addIssue({ code: "custom", message: "Question identifiers must be unique." });
   }
 
   for (const requiredType of ["conceptual", "scenario", "self_assessment"] as const) {
     if (!questions.some((question) => question.type === requiredType)) {
-      context.addIssue({ code: "custom", message: `Debe existir una pregunta de tipo ${requiredType}.` });
+      context.addIssue({ code: "custom", message: `A question of type ${requiredType} is required.` });
     }
   }
 });
@@ -170,7 +170,7 @@ export const diagnosticQuestionsSchema = z.array(diagnosticQuestionSchema).min(3
 export const diagnosticAnswersSchema = z.array(diagnosticAnswerSchema).min(3).max(5).superRefine((answers, context) => {
   const questionIds = answers.map((answer) => answer.questionId);
   if (new Set(questionIds).size !== questionIds.length) {
-    context.addIssue({ code: "custom", message: "Cada pregunta debe tener una sola respuesta." });
+    context.addIssue({ code: "custom", message: "Each question must have exactly one answer." });
   }
 });
 
@@ -202,7 +202,7 @@ export const generatedLearningRouteSchema = learningRouteSchema.safeExtend({
   route.sprints.forEach((sprint, index) => {
     const expectedStatus = index === 0 ? "active" : "locked";
     if (sprint.status !== expectedStatus) {
-      context.addIssue({ code: "custom", path: ["sprints", index, "status"], message: `El estado esperado es ${expectedStatus}.` });
+      context.addIssue({ code: "custom", path: ["sprints", index, "status"], message: `The expected status is ${expectedStatus}.` });
     }
   });
 });
@@ -226,9 +226,9 @@ export const generateLearningRouteResponseSchema = z.object({
 }).strict();
 
 export const evidenceSchema = z.string()
-  .min(20, "La evidencia debe tener al menos 20 caracteres.")
-  .max(15_000, "La evidencia no puede superar 15.000 caracteres.")
-  .refine((value) => value.trim().length >= 20, "La evidencia debe contener al menos 20 caracteres útiles.");
+  .min(20, "Evidence must contain at least 20 characters.")
+  .max(15_000, "Evidence cannot exceed 15,000 characters.")
+  .refine((value) => value.trim().length >= 20, "Evidence must contain at least 20 meaningful characters.");
 
 export const evaluateEvidenceRequestSchema = z.object({
   routeId: identifierSchema,
@@ -239,10 +239,10 @@ export const evaluateEvidenceRequestSchema = z.object({
   evidence: evidenceSchema,
 }).strict().superRefine((request, context) => {
   if (request.sprintId !== request.sprint.id) {
-    context.addIssue({ code: "custom", path: ["sprintId"], message: "El sprint no coincide con sprintId." });
+    context.addIssue({ code: "custom", path: ["sprintId"], message: "The sprint does not match sprintId." });
   }
   if (request.sprint.status !== "active") {
-    context.addIssue({ code: "custom", path: ["sprint", "status"], message: "Solo se puede evaluar el sprint activo." });
+    context.addIssue({ code: "custom", path: ["sprint", "status"], message: "Only the active sprint can be evaluated." });
   }
 });
 

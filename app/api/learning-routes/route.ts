@@ -20,7 +20,7 @@ function openAiErrorResponse(operation: string, error: unknown) {
     return NextResponse.json({ error: error.publicMessage, code: getOpenAiClientErrorCode(error) }, { status: error.responseStatus });
   }
   console.error("Learning route generation failed", { operation, category: "unexpected_error" });
-  return NextResponse.json({ error: "No fue posible generar la ruta. Inténtalo de nuevo.", code: "AI_UNAVAILABLE" }, { status: 500 });
+  return NextResponse.json({ error: "Unable to generate the route. Try again.", code: "AI_UNAVAILABLE" }, { status: 500 });
 }
 
 async function generateAdaptiveRoute(input: ReturnType<typeof generateLearningRouteRequestSchema.parse>) {
@@ -36,7 +36,7 @@ async function generateAdaptiveRoute(input: ReturnType<typeof generateLearningRo
     });
     const validated = validateLearningRouteOutput(result.output, input, createdAt);
     if (!validated.success) {
-      const error = new OpenAiRequestError("schema_validation_failed", "OpenAI generó un diagnóstico o una ruta que no cumple la estructura esperada.", 502, 200, result.requestId, result.telemetry);
+      const error = new OpenAiRequestError("schema_validation_failed", "OpenAI generated a diagnostic or route that does not match the expected structure.", 502, 200, result.requestId, result.telemetry);
       logOpenAiFailure(operation, error);
       return NextResponse.json({ error: error.publicMessage, code: getOpenAiClientErrorCode(error) }, { status: error.responseStatus });
     }
@@ -61,7 +61,7 @@ async function generateLegacyRoute(input: RouteRequest) {
     });
     const route = validateLegacyLearningRoute(result.output, input);
     if (!route) {
-      const error = new OpenAiRequestError("schema_validation_failed", "OpenAI generó una ruta que no cumple la estructura esperada.", 502, 200, result.requestId, result.telemetry);
+      const error = new OpenAiRequestError("schema_validation_failed", "OpenAI generated a route that does not match the expected structure.", 502, 200, result.requestId, result.telemetry);
       logOpenAiFailure(operation, error);
       return NextResponse.json({ error: error.publicMessage, code: getOpenAiClientErrorCode(error) }, { status: error.responseStatus });
     }
@@ -76,7 +76,7 @@ export async function POST(request: Request) {
   try {
     body = await request.json();
   } catch {
-    return NextResponse.json({ error: "La solicitud no contiene JSON válido.", code: "INVALID_INPUT" }, { status: 400 });
+    return NextResponse.json({ error: "The request does not contain valid JSON.", code: "INVALID_INPUT" }, { status: 400 });
   }
 
   const adaptiveRequest = generateLearningRouteRequestSchema.safeParse(body);
@@ -85,5 +85,5 @@ export async function POST(request: Request) {
   const legacyRequest = legacyRouteRequestSchema.safeParse(body);
   if (legacyRequest.success) return generateLegacyRoute(legacyRequest.data);
 
-  return NextResponse.json({ error: "La solicitud no cumple el contrato de generación de ruta.", code: "INVALID_INPUT" }, { status: 400 });
+  return NextResponse.json({ error: "The request does not match the route generation contract.", code: "INVALID_INPUT" }, { status: 400 });
 }

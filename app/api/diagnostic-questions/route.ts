@@ -16,12 +16,12 @@ export async function POST(request: Request) {
   try {
     body = await request.json();
   } catch {
-    return NextResponse.json({ error: "La solicitud no contiene JSON válido.", code: "INVALID_INPUT" }, { status: 400 });
+    return NextResponse.json({ error: "The request does not contain valid JSON.", code: "INVALID_INPUT" }, { status: 400 });
   }
 
   const input = generateDiagnosticRequestSchema.safeParse(body);
   if (!input.success) {
-    return NextResponse.json({ error: "Completa el objetivo de aprendizaje con valores válidos.", code: "INVALID_INPUT" }, { status: 400 });
+    return NextResponse.json({ error: "Complete the learning goal with valid values.", code: "INVALID_INPUT" }, { status: 400 });
   }
 
   try {
@@ -35,7 +35,7 @@ export async function POST(request: Request) {
     });
     const validated = validateDiagnosticQuestionsOutput(result.output);
     if (!validated.success) {
-      const error = new OpenAiRequestError("schema_validation_failed", "OpenAI generó preguntas que no cumplen la estructura esperada.", 502, 200, result.requestId, result.telemetry);
+      const error = new OpenAiRequestError("schema_validation_failed", "OpenAI generated questions that do not match the expected structure.", 502, 200, result.requestId, result.telemetry);
       logOpenAiFailure("generate_diagnostic_questions", error);
       return NextResponse.json({ error: error.publicMessage, code: getOpenAiClientErrorCode(error) }, { status: error.responseStatus });
     }
@@ -48,6 +48,6 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: error.publicMessage, code: getOpenAiClientErrorCode(error) }, { status: error.responseStatus });
     }
     console.error("Diagnostic question generation failed", { category: "unexpected_error" });
-    return NextResponse.json({ error: "No fue posible generar el diagnóstico. Inténtalo de nuevo.", code: "AI_UNAVAILABLE" }, { status: 500 });
+    return NextResponse.json({ error: "Unable to generate the diagnostic. Try again.", code: "AI_UNAVAILABLE" }, { status: 500 });
   }
 }

@@ -204,7 +204,7 @@ export const kubernetesSuccessfulEvaluation: Evaluation = {
 const remediationSprint: Sprint = {
   id: "cka-sprint-2-remediation",
   order: 2,
-  title: "Remediación — Readiness probes",
+  title: "Remediation — Readiness probes",
   objective: "Configure readiness probes correctly and verify their effect on Service endpoints.",
   competency: "Workload health checks",
   estimatedHours: 2,

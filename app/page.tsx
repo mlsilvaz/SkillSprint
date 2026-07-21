@@ -84,10 +84,10 @@ function parseLearningGoal(values: LearningGoalFormValues): { goal?: LearningGoa
   const weeklyHours = Number(values.weeklyHours);
   const durationWeeks = Number(values.durationWeeks);
 
-  if (skill.length < 3 || skill.length > 120) errors.skill = "Ingresa entre 3 y 120 caracteres.";
-  if (professionalGoal.length < 10 || professionalGoal.length > 500) errors.professionalGoal = "Describe el objetivo en 10 a 500 caracteres.";
-  if (!Number.isInteger(weeklyHours) || weeklyHours < 1 || weeklyHours > 40) errors.weeklyHours = "Ingresa un entero entre 1 y 40.";
-  if (!Number.isInteger(durationWeeks) || durationWeeks < 1 || durationWeeks > 24) errors.durationWeeks = "Ingresa un entero entre 1 y 24.";
+  if (skill.length < 3 || skill.length > 120) errors.skill = "Enter between 3 and 120 characters.";
+  if (professionalGoal.length < 10 || professionalGoal.length > 500) errors.professionalGoal = "Describe the goal in 10 to 500 characters.";
+  if (!Number.isInteger(weeklyHours) || weeklyHours < 1 || weeklyHours > 40) errors.weeklyHours = "Enter an integer from 1 to 40.";
+  if (!Number.isInteger(durationWeeks) || durationWeeks < 1 || durationWeeks > 24) errors.durationWeeks = "Enter an integer from 1 to 24.";
   if (Object.keys(errors).length > 0) return { errors };
 
   const parsed = learningGoalSchema.safeParse({
@@ -98,7 +98,7 @@ function parseLearningGoal(values: LearningGoalFormValues): { goal?: LearningGoa
     durationWeeks,
     learningPreference: values.learningPreference,
   });
-  return parsed.success ? { goal: parsed.data, errors } : { errors: { professionalGoal: "Revisa los datos del objetivo." } };
+  return parsed.success ? { goal: parsed.data, errors } : { errors: { professionalGoal: "Review the goal information." } };
 }
 
 async function readJsonResponse(response: Response): Promise<unknown> {
@@ -227,7 +227,7 @@ export default function Home() {
     const errors: Record<string, string> = {};
     const answers: DiagnosticAnswer[] = journey.questions.map((question) => {
       const answer = journey.answers[question.id]?.trim() ?? "";
-      if (!answer) errors[question.id] = "Responde esta pregunta antes de continuar.";
+      if (!answer) errors[question.id] = "Answer this question before continuing.";
       return { questionId: question.id, answer };
     });
     setAnswerErrors(errors);
@@ -281,11 +281,11 @@ export default function Home() {
     if (!journey.goal || !journey.route) return;
     const activeSprint = journey.route.sprints.find((sprint) => sprint.status === "active");
     if (!activeSprint) {
-      setEvaluationError("No existe un sprint activo para evaluar.");
+      setEvaluationError("There is no active sprint to evaluate.");
       return;
     }
     if (!evidenceSchema.safeParse(journey.evidence).success) {
-      setEvaluationError("La evidencia debe contener entre 20 y 15.000 caracteres útiles.");
+      setEvaluationError("Evidence must contain between 20 and 15,000 meaningful characters.");
       return;
     }
 
@@ -318,7 +318,7 @@ export default function Home() {
         evaluation: validated.data.evaluation,
       });
       if (applied.adaptation.decision !== validated.data.adaptation.decision) {
-        throw new Error("La recomendación no coincide con las reglas adaptativas del cliente.");
+        throw new Error("The recommendation does not match the client’s adaptive rules.");
       }
 
       setJourney((current) => ({

@@ -40,41 +40,41 @@ function createRemediationSprint(route: LearningRoute, sprint: Sprint, evaluatio
   const activities: LearningActivity[] = [
     {
       id: `${sprintId}-review`,
-      title: `Revisar: ${gap}`,
-      description: `Repasa el concepto y contrasta la configuración con los criterios que no se demostraron en la evidencia.`,
+      title: `Review: ${gap}`,
+      description: "Review the concept and compare the configuration against the criteria that were not demonstrated in the evidence.",
       type: "reading",
       estimatedMinutes: 30,
-      expectedOutcome: `Una lista breve de correcciones enfocada en ${gap}.`,
+      expectedOutcome: `A short list of corrections focused on ${gap}.`,
     },
     {
       id: `${sprintId}-practice`,
-      title: `Práctica focalizada: ${gap}`,
-      description: "Corrige el ejercicio anterior y vuelve a verificar el comportamiento con evidencia observable.",
+      title: `Focused practice: ${gap}`,
+      description: "Correct the previous exercise and verify the behavior again with observable evidence.",
       type: "lab",
       estimatedMinutes: 60,
-      expectedOutcome: "Una implementación corregida acompañada de comandos, resultados y explicación.",
+      expectedOutcome: "A corrected implementation accompanied by commands, results, and an explanation.",
     },
   ];
   const challenge: PracticalChallenge = {
     id: `${sprintId}-challenge`,
-    title: `Demuestra la corrección de ${gap}`,
-    context: `La evaluación anterior detectó una brecha específica en ${gap}.`,
+    title: `Demonstrate the correction for ${gap}`,
+    context: `The previous evaluation identified a specific gap in ${gap}.`,
     instructions: [
-      `Corrige el aspecto relacionado con ${gap} sin ampliar el alcance del challenge original.`,
-      "Ejecuta una verificación observable y explica por qué demuestra el resultado.",
+      `Correct the aspect related to ${gap} without expanding the scope of the original challenge.`,
+      "Run an observable verification and explain why it demonstrates the result.",
     ],
-    expectedEvidence: ["Configuración o comandos corregidos", "Salida de verificación", "Explicación técnica breve"],
+    expectedEvidence: ["Corrected configuration or commands", "Verification output", "Brief technical explanation"],
     rubric: [
-      { id: `${sprintId}-correction`, name: "Corrección", description: `La solución corrige específicamente la brecha de ${gap}.`, weight: 60 },
-      { id: `${sprintId}-verification`, name: "Verificación", description: "La evidencia demuestra el comportamiento esperado.", weight: 40 },
+      { id: `${sprintId}-correction`, name: "Correction", description: `The solution specifically corrects the gap in ${gap}.`, weight: 60 },
+      { id: `${sprintId}-verification`, name: "Verification", description: "The evidence demonstrates the expected behavior.", weight: 40 },
     ],
   };
 
   return {
     id: sprintId,
     order: sprint.order + 1,
-    title: `Remediación — ${gap}`,
-    objective: `Corregir y demostrar la competencia relacionada con ${gap}.`,
+    title: `Remediation — ${gap}`,
+    objective: `Correct and demonstrate the competency related to ${gap}.`,
     competency: sprint.competency,
     estimatedHours: 1.5,
     activities,
@@ -89,37 +89,37 @@ export function createAdaptationRecommendation(evaluation: Evaluation, sprint: S
   if (decision === "REPEAT_CHALLENGE") {
     return {
       decision,
-      reason: `El puntaje requiere un nuevo intento del challenge antes de avanzar. Brecha principal: ${gap}.`,
+      reason: `The score requires another challenge attempt before moving forward. Main gap: ${gap}.`,
       targetCompetency: sprint.competency,
       gaps: evaluation.gaps,
-      recommendedAction: "Corrige las brechas indicadas y vuelve a enviar evidencia del mismo challenge.",
+      recommendedAction: "Correct the identified gaps and submit evidence for the same challenge again.",
     };
   }
   if (decision === "ADD_REMEDIATION") {
     return {
       decision,
-      reason: `La evidencia demuestra progreso parcial, pero conviene corregir ${gap} antes del siguiente sprint.`,
+      reason: `The evidence shows partial progress, but ${gap} should be addressed before the next sprint.`,
       targetCompetency: sprint.competency,
       gaps: evaluation.gaps,
-      recommendedAction: "Completa el sprint remedial focalizado y vuelve a demostrar la competencia.",
+      recommendedAction: "Complete the focused remediation sprint and demonstrate the competency again.",
     };
   }
   return {
     decision,
-    reason: "La evidencia alcanza el umbral de dominio formativo y permite continuar con la ruta.",
+    reason: "The evidence reaches the formative mastery threshold and supports continuing the route.",
     targetCompetency: sprint.competency,
     gaps: evaluation.gaps,
-    recommendedAction: "Continúa con el siguiente sprint y aplica allí la retroalimentación recibida.",
+    recommendedAction: "Continue with the next sprint and apply the feedback there.",
   };
 }
 
 export function applyAdaptation({ route, sprintId, evaluation }: ApplyAdaptationInput): ApplyAdaptationOutput {
   const parsedRoute = learningRouteSchema.parse(route);
   const currentIndex = parsedRoute.sprints.findIndex((sprint) => sprint.id === sprintId);
-  if (currentIndex < 0) throw new Error("No se encontró el sprint evaluado.");
+  if (currentIndex < 0) throw new Error("The evaluated sprint was not found.");
 
   const currentSprint = parsedRoute.sprints[currentIndex];
-  if (currentSprint.status !== "active") throw new Error("Solo se puede adaptar el sprint activo.");
+  if (currentSprint.status !== "active") throw new Error("Only the active sprint can be adapted.");
 
   const recommendation = createAdaptationRecommendation(evaluation, currentSprint);
   const originalNextSprint = parsedRoute.sprints[currentIndex + 1];

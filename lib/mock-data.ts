@@ -9,16 +9,16 @@ export const initialForm: LearningForm = {
 };
 
 const moduleTemplates = [
-  { title: "Fundamentos que importan", objective: "Entiende los conceptos básicos y prepara tu entorno de práctica.", activities: ["Explora los conceptos clave", "Completa tres ejercicios cortos"], challenge: "Explica con tus palabras qué problema puedes resolver con esta skill.", expectedResult: "Una nota breve con los conceptos esenciales y tus primeros ejercicios." },
-  { title: "Tu primera práctica", objective: "Convierte la teoría en una solución pequeña y observable.", activities: ["Sigue un ejemplo guiado", "Modifícalo con tus propios datos"], challenge: "Construye una primera versión que puedas mostrar.", expectedResult: "Una práctica pequeña que funcione con un caso propio." },
-  { title: "Resolver problemas", objective: "Aprende a dividir un reto real en pasos manejables.", activities: ["Elige un problema concreto", "Escribe una solución paso a paso"], challenge: "Resuelve un caso sencillo sin copiar una solución completa.", expectedResult: "Una solución explicada y una lista de dudas para repasar." },
-  { title: "Reto aplicado", objective: "Construye una evidencia concreta de lo que ya puedes hacer.", activities: ["Crea un mini proyecto", "Explica cómo funciona"], challenge: "Comparte el resultado y anota una mejora para la siguiente sesión.", expectedResult: "Un resultado práctico relacionado con tu objetivo." },
+  { title: "Foundations that matter", objective: "Understand the core concepts and prepare your practice environment.", activities: ["Explore the key concepts", "Complete three short exercises"], challenge: "Explain in your own words what problem you can solve with this skill.", expectedResult: "A short note with the essential concepts and your first exercises." },
+  { title: "Your first practice", objective: "Turn theory into a small, observable solution.", activities: ["Follow a guided example", "Modify it with your own data"], challenge: "Build a first version you can demonstrate.", expectedResult: "A small exercise that works with your own use case." },
+  { title: "Problem solving", objective: "Learn to break a real challenge into manageable steps.", activities: ["Choose a concrete problem", "Write a step-by-step solution"], challenge: "Solve a simple case without copying a complete solution.", expectedResult: "An explained solution and a list of topics to review." },
+  { title: "Applied challenge", objective: "Build concrete evidence of what you can already do.", activities: ["Create a mini project", "Explain how it works"], challenge: "Share the result and note one improvement for the next session.", expectedResult: "A practical result related to your goal." },
 ];
 
 export function createMockRoute(input: RouteRequest): LearningRoute {
   return {
-    title: `Ruta práctica de ${input.skill}`,
-    description: `Ruta simulada de ${input.durationDays} días para avanzar con ${input.minutesPerDay} minutos diarios.`,
+    title: `Practical ${input.skill} route`,
+    description: `A simulated ${input.durationDays}-day route with ${input.minutesPerDay} minutes of daily practice.`,
     goal: input.goal,
     level: input.level,
     durationDays: input.durationDays,

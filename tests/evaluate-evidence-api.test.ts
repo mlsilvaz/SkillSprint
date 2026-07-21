@@ -78,41 +78,41 @@ describe("POST /api/evaluate-evidence", () => {
   });
 
   test("4. maps a response without content safely", async () => {
-    const response = await handlerThrowing(new OpenAiRequestError("missing_output", "OpenAI devolvió una respuesta sin contenido válido.", 502, 200))(request());
+    const response = await handlerThrowing(new OpenAiRequestError("missing_output", "OpenAI returned a response without valid content.", 502, 200))(request());
     assert.equal(response.status, 502);
-    assert.equal((await response.json()).error, "OpenAI devolvió una respuesta sin contenido válido.");
+    assert.equal((await response.json()).error, "OpenAI returned a response without valid content.");
   });
 
   test("5. maps invalid generated JSON safely", async () => {
-    const response = await handlerThrowing(new OpenAiRequestError("invalid_generated_json", "OpenAI generó contenido que no es JSON válido.", 502, 200))(request());
+    const response = await handlerThrowing(new OpenAiRequestError("invalid_generated_json", "OpenAI generated content that is not valid JSON.", 502, 200))(request());
     assert.equal(response.status, 502);
   });
 
   test("6. rejects OpenAI output with an invalid schema", async () => {
     const response = await handlerReturning({ score: 100 })(request());
     assert.equal(response.status, 502);
-    assert.match((await response.json()).error, /no cumple la rúbrica/);
+    assert.match((await response.json()).error, /does not match the expected rubric/);
   });
 
   test("7. maps an OpenAI timeout", async () => {
-    const response = await handlerThrowing(new OpenAiRequestError("timeout", "OpenAI tardó demasiado en responder. Inténtalo de nuevo.", 504))(request());
+    const response = await handlerThrowing(new OpenAiRequestError("timeout", "OpenAI took too long to respond. Try again.", 504))(request());
     assert.equal(response.status, 504);
   });
 
   test("8. maps an OpenAI 401 without exposing secrets", async () => {
-    const response = await handlerThrowing(new OpenAiRequestError("http_error", "La API key de OpenAI es inválida o no está autorizada.", 502, 401))(request());
+    const response = await handlerThrowing(new OpenAiRequestError("http_error", "The OpenAI API key is invalid or unauthorized.", 502, 401))(request());
     const body = await response.json();
     assert.equal(response.status, 502);
     assert.equal(JSON.stringify(body).includes("Bearer"), false);
   });
 
   test("9. maps an OpenAI 429", async () => {
-    const response = await handlerThrowing(new OpenAiRequestError("http_error", "OpenAI rechazó la solicitud por cuota, saldo o límite de solicitudes.", 503, 429))(request());
+    const response = await handlerThrowing(new OpenAiRequestError("http_error", "OpenAI rejected the request because of quota, balance, or request limits.", 503, 429))(request());
     assert.equal(response.status, 503);
   });
 
   test("10. maps an OpenAI 5xx", async () => {
-    const response = await handlerThrowing(new OpenAiRequestError("http_error", "OpenAI presenta un error temporal. Inténtalo de nuevo más tarde.", 503, 500))(request());
+    const response = await handlerThrowing(new OpenAiRequestError("http_error", "OpenAI is experiencing a temporary error. Try again later.", 503, 500))(request());
     assert.equal(response.status, 503);
   });
 });

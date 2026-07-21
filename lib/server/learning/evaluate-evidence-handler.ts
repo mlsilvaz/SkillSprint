@@ -43,7 +43,7 @@ export function createEvaluateEvidenceHandler(dependencies: EvaluateEvidenceDepe
     const rateLimit = checkRateLimit(`evaluate-evidence:${clientKey(request)}`);
     if (!rateLimit.allowed) {
       return NextResponse.json(
-        { error: "Has enviado demasiadas evaluaciones. Espera un momento antes de reintentar.", code: "AI_USAGE_LIMIT" },
+        { error: "You have submitted too many evaluations. Wait a moment before trying again.", code: "AI_USAGE_LIMIT" },
         { status: 429, headers: { "Retry-After": String(rateLimit.retryAfterSeconds) } },
       );
     }
@@ -52,12 +52,12 @@ export function createEvaluateEvidenceHandler(dependencies: EvaluateEvidenceDepe
     try {
       body = await request.json();
     } catch {
-      return NextResponse.json({ error: "La solicitud no contiene JSON válido.", code: "INVALID_INPUT" }, { status: 400 });
+      return NextResponse.json({ error: "The request does not contain valid JSON.", code: "INVALID_INPUT" }, { status: 400 });
     }
 
     const input = evaluateEvidenceRequestSchema.safeParse(body);
     if (!input.success) {
-      return NextResponse.json({ error: "La evidencia o el sprint no cumplen el contrato de evaluación.", code: "INVALID_INPUT" }, { status: 400 });
+      return NextResponse.json({ error: "The evidence or sprint does not match the evaluation contract.", code: "INVALID_INPUT" }, { status: 400 });
     }
 
     try {
@@ -73,7 +73,7 @@ export function createEvaluateEvidenceHandler(dependencies: EvaluateEvidenceDepe
       if (!normalized.success) {
         const error = new OpenAiRequestError(
           "schema_validation_failed",
-          "OpenAI generó una evaluación que no cumple la rúbrica esperada.",
+          "OpenAI generated an evaluation that does not match the expected rubric.",
           502,
           200,
           result.requestId,
@@ -100,7 +100,7 @@ export function createEvaluateEvidenceHandler(dependencies: EvaluateEvidenceDepe
       if (!validatedResponse.success) {
         const error = new OpenAiRequestError(
           "schema_validation_failed",
-          "No fue posible construir una recomendación adaptativa válida.",
+          "Unable to build a valid adaptive recommendation.",
           502,
           200,
           result.requestId,
@@ -117,7 +117,7 @@ export function createEvaluateEvidenceHandler(dependencies: EvaluateEvidenceDepe
         return NextResponse.json({ error: error.publicMessage, code: getOpenAiClientErrorCode(error) }, { status: error.responseStatus });
       }
       console.error("Evidence evaluation failed", { operation, category: "unexpected_error" });
-      return NextResponse.json({ error: "No fue posible evaluar la evidencia. Inténtalo de nuevo.", code: "AI_UNAVAILABLE" }, { status: 500 });
+      return NextResponse.json({ error: "Unable to evaluate the evidence. Try again.", code: "AI_UNAVAILABLE" }, { status: 500 });
     }
   };
 }

@@ -1,11 +1,11 @@
 import type { AdaptationResult, Evaluation } from "@/lib/domain/learning";
 
 const decisionLabels: Record<AdaptationResult["decision"], string> = {
-  CONTINUE: "Continuar",
-  ADD_REMEDIATION: "Agregar remediación",
-  REPEAT_CHALLENGE: "Repetir challenge",
-  INCREASE_DIFFICULTY: "Aumentar dificultad",
-  REDUCE_DIFFICULTY: "Reducir dificultad",
+  CONTINUE: "Continue",
+  ADD_REMEDIATION: "Add remediation",
+  REPEAT_CHALLENGE: "Repeat challenge",
+  INCREASE_DIFFICULTY: "Increase difficulty",
+  REDUCE_DIFFICULTY: "Reduce difficulty",
 };
 
 const decisionExplanations: Record<AdaptationResult["decision"], string> = {
@@ -25,7 +25,7 @@ const masteryLabels: Record<Evaluation["mastery"], string> = {
 export function AdaptationComparison({ adaptation, evaluation }: { adaptation: AdaptationResult; evaluation: Evaluation }) {
   return <section id="adaptation-comparison" tabIndex={-1} className="scroll-mt-4 rounded border border-[#9eae68] bg-[#f4f7e8] p-6 outline-none sm:p-8">
     <p className="font-mono text-[11px] font-bold tracking-[.14em] text-[#738828]">WHAT CHANGED AND WHY</p>
-    <h2 className="mt-2 font-serif text-3xl font-bold tracking-[-.05em]">Qué cambió y por qué</h2>
+    <h2 className="mt-2 font-serif text-3xl font-bold tracking-[-.05em]">What changed and why</h2>
     <p className="mt-3 max-w-3xl leading-7 text-[#56635f]">{adaptation.reason}</p>
     <div className="mt-7 grid min-w-0 gap-4 md:grid-cols-2 xl:grid-cols-4">
       <div className="min-w-0 rounded bg-white p-5"><p className="font-mono text-[10px] font-bold tracking-[.14em] text-[#65736f]">ORIGINAL NEXT SPRINT</p><p className="mt-3 break-words font-bold">{adaptation.originalNextSprint?.title ?? "End of the original route"}</p><p className="mt-2 break-words text-sm leading-5 text-[#65736f]">{adaptation.originalNextSprint?.objective ?? "No additional sprint was planned."}</p></div>

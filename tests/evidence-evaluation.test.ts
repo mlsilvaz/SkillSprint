@@ -117,7 +117,7 @@ describe("deterministic adaptation engine", () => {
   test("17. ADD_REMEDIATION inserts a focused sprint", () => {
     const result = applyAdaptation({ route: kubernetesLearningRoute, sprintId: activeSprint.id, evaluation: kubernetesEvaluation });
     assert.equal(result.route.sprints.length, 4);
-    assert.match(result.route.sprints[1].title, /Remediación/);
+    assert.match(result.route.sprints[1].title, /Remediation/);
     assert.equal(result.route.sprints[1].activities.length, 2);
   });
 

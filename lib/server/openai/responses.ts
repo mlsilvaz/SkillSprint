@@ -76,16 +76,16 @@ export function parseOpenAiJson(text: string): unknown {
   try {
     return JSON.parse(text);
   } catch {
-    throw new OpenAiRequestError("invalid_generated_json", "OpenAI generó contenido que no es JSON válido.", 502);
+    throw new OpenAiRequestError("invalid_generated_json", "OpenAI generated content that is not valid JSON.", 502);
   }
 }
 
 export function mapOpenAiHttpError(status: number): { message: string; responseStatus: number } {
-  if (status === 400) return { message: "OpenAI rechazó la solicitud por ser inválida o incompatible.", responseStatus: 502 };
-  if (status === 401) return { message: "La API key de OpenAI es inválida o no está autorizada.", responseStatus: 502 };
-  if (status === 429) return { message: "OpenAI rechazó la solicitud por cuota, saldo o límite de solicitudes.", responseStatus: 503 };
-  if (status >= 500) return { message: "OpenAI presenta un error temporal. Inténtalo de nuevo más tarde.", responseStatus: 503 };
-  return { message: "OpenAI no pudo procesar la solicitud.", responseStatus: 502 };
+  if (status === 400) return { message: "OpenAI rejected the request as invalid or incompatible.", responseStatus: 502 };
+  if (status === 401) return { message: "The OpenAI API key is invalid or unauthorized.", responseStatus: 502 };
+  if (status === 429) return { message: "OpenAI rejected the request because of quota, balance, or request limits.", responseStatus: 503 };
+  if (status >= 500) return { message: "OpenAI is experiencing a temporary error. Try again later.", responseStatus: 503 };
+  return { message: "OpenAI could not process the request.", responseStatus: 502 };
 }
 
 export function getOpenAiClientErrorCode(error: OpenAiRequestError): OpenAiClientErrorCode {
@@ -193,18 +193,18 @@ export function buildStructuredOpenAiRequestBody(options: StructuredOutputReques
 
 function incompleteResponseMessage(reason: string | undefined): string {
   if (reason === "max_output_tokens") {
-    return "OpenAI no completó la generación porque alcanzó el límite de salida. Inténtalo de nuevo.";
+    return "OpenAI did not complete the generation because it reached the output limit. Try again.";
   }
   if (reason === "content_filter") {
-    return "OpenAI no completó la generación porque el contenido fue restringido. Revisa los datos e inténtalo de nuevo.";
+    return "OpenAI did not complete the generation because the content was restricted. Review the information and try again.";
   }
-  return "OpenAI no completó la generación. Inténtalo de nuevo.";
+  return "OpenAI did not complete the generation. Try again.";
 }
 
 export async function requestStructuredOpenAiOutput(options: StructuredOutputRequest): Promise<{ output: unknown; requestId?: string; telemetry?: OpenAiTelemetry }> {
   const apiKey = process.env.OPENAI_API_KEY?.trim();
   if (!apiKey) {
-    throw new OpenAiRequestError("missing_api_key", "La generación con IA no está configurada en el servidor.", 500);
+    throw new OpenAiRequestError("missing_api_key", "AI generation is not configured on the server.", 500);
   }
 
   const model = process.env.OPENAI_MODEL?.trim() || "gpt-5.6";
@@ -224,7 +224,7 @@ export async function requestStructuredOpenAiOutput(options: StructuredOutputReq
     if (controller.signal.aborted || (error instanceof Error && error.name === "AbortError")) {
       throw new OpenAiRequestError(
         "timeout",
-        "OpenAI tardó demasiado en responder. Inténtalo de nuevo.",
+        "OpenAI took too long to respond. Try again.",
         504,
         undefined,
         undefined,
@@ -233,7 +233,7 @@ export async function requestStructuredOpenAiOutput(options: StructuredOutputReq
     }
     throw new OpenAiRequestError(
       "network_error",
-      "No fue posible comunicarse con OpenAI. Inténtalo de nuevo.",
+      "Unable to communicate with OpenAI. Try again.",
       502,
       undefined,
       undefined,
@@ -262,7 +262,7 @@ export async function requestStructuredOpenAiOutput(options: StructuredOutputReq
   } catch {
     throw new OpenAiRequestError(
       "invalid_response_json",
-      "OpenAI devolvió una respuesta sin contenido válido.",
+      "OpenAI returned a response without valid content.",
       502,
       response.status,
       requestId,
@@ -286,7 +286,7 @@ export async function requestStructuredOpenAiOutput(options: StructuredOutputReq
   if (!outputText) {
     throw new OpenAiRequestError(
       "missing_output",
-      "OpenAI devolvió una respuesta sin contenido válido.",
+      "OpenAI returned a response without valid content.",
       502,
       response.status,
       requestId,

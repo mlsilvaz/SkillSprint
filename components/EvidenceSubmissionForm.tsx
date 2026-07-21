@@ -1,5 +1,6 @@
 import type { FormEvent } from "react";
 import type { Sprint } from "@/lib/domain/learning";
+import { AIProcessingStatus } from "./AIProcessingStatus";
 
 const minimumLength = 20;
 const maximumLength = 15_000;
@@ -12,6 +13,7 @@ export function EvidenceSubmissionForm({
   onSubmit,
   isLoading,
   error,
+  demoEvidence,
 }: {
   sprint: Sprint;
   evidence: string;
@@ -20,6 +22,7 @@ export function EvidenceSubmissionForm({
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
   isLoading: boolean;
   error?: string;
+  demoEvidence?: string;
 }) {
   const canSubmit = evidence.trim().length >= minimumLength && evidence.length <= maximumLength && !isLoading;
 
@@ -54,6 +57,9 @@ export function EvidenceSubmissionForm({
         maxLength={maximumLength}
         rows={12}
         required
+        disabled={isLoading}
+        aria-invalid={Boolean(error)}
+        aria-describedby={`evidence-safety${error ? " evidence-error" : ""}`}
         placeholder="Pega aquí tu configuración, comandos, resultados y explicación técnica..."
         className="mt-2 min-h-64 font-mono text-sm leading-6"
       />
@@ -61,8 +67,10 @@ export function EvidenceSubmissionForm({
         <span>Mínimo {minimumLength} caracteres</span>
         <span className={evidence.length > maximumLength ? "font-bold text-[#a13f28]" : ""}>{evidence.length.toLocaleString("es-CO")} / {maximumLength.toLocaleString("es-CO")}</span>
       </div>
-      <p className="mt-4 rounded bg-[#fff4dd] p-3 text-xs leading-5 text-[#6e5723]">No envíes información confidencial, personal, propietaria ni credenciales de producción. SkillSprint utiliza evaluación formativa asistida por IA.</p>
-      {error && <p role="alert" className="mt-4 rounded border border-[#e3a18f] bg-[#fff0eb] p-3 text-sm font-semibold text-[#8b3d29]">{error}</p>}
+      <p id="evidence-safety" className="mt-4 rounded bg-[#fff4dd] p-3 text-xs leading-5 text-[#6e5723]">Do not submit passwords, API keys, personal data, confidential information, or production credentials.</p>
+      {demoEvidence && <div className="mt-3 rounded border border-dashed border-[#bdc7a0] bg-[#f7f8f2] p-3"><button type="button" disabled={isLoading} onClick={() => onEvidenceChange(demoEvidence)} className="text-xs font-bold underline underline-offset-4 disabled:opacity-50">Insert development evidence example</button><p className="mt-1 text-[11px] text-[#687571]">Development fixture only. It is still evaluated through the real GPT-5.6 endpoint.</p></div>}
+      {error && <p id="evidence-error" role="alert" aria-live="assertive" className="mt-4 rounded border border-[#e3a18f] bg-[#fff0eb] p-3 text-sm font-semibold text-[#8b3d29]">{error}</p>}
+      {isLoading && <div className="mt-4"><AIProcessingStatus operation="evidence" /></div>}
       <button type="submit" disabled={!canSubmit} className="mt-5 rounded bg-[#1d2928] px-5 py-3 text-sm font-bold text-white transition hover:bg-[#31413e] disabled:cursor-not-allowed disabled:opacity-50">
         {isLoading ? "Evaluando evidencia..." : "Submit evidence"}
       </button>

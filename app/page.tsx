@@ -1,13 +1,14 @@
 "use client";
 
 import type { FormEvent } from "react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AppNavigation } from "@/components/AppNavigation";
 import { DiagnosticForm } from "@/components/DiagnosticForm";
 import { Landing } from "@/components/Landing";
 import { LearningGoalForm } from "@/components/LearningGoalForm";
 import type { LearningGoalFormErrors, LearningGoalFormValues } from "@/components/LearningGoalForm";
 import { LearningRouteView } from "@/components/LearningRouteView";
+import { JourneyProgress } from "@/components/JourneyProgress";
 import type {
   AdaptationResult,
   DiagnosticAnswer,
@@ -20,6 +21,9 @@ import type {
   LearningProfile,
   LearningRoute,
 } from "@/lib/domain/learning";
+import { kubernetesPartialEvidence } from "@/lib/domain/learning/fixtures/kubernetes";
+import { getUserFacingApiError, invalidResponseMessage } from "@/lib/client/api-errors";
+import { createSingleFlightGuard, type JourneyOperation } from "@/lib/client/journey";
 import {
   applyAdaptation,
   evaluateEvidenceResponseSchema,
@@ -30,7 +34,7 @@ import {
 } from "@/lib/domain/learning";
 
 type JourneyStep = "home" | "goal" | "diagnostic" | "route";
-type LoadingOperation = "questions" | "route" | "evidence" | null;
+type LoadingOperation = JourneyOperation | null;
 
 type LearningJourneyState = {
   step: JourneyStep;
@@ -97,18 +101,11 @@ function parseLearningGoal(values: LearningGoalFormValues): { goal?: LearningGoa
   return parsed.success ? { goal: parsed.data, errors } : { errors: { professionalGoal: "Revisa los datos del objetivo." } };
 }
 
-function getApiError(payload: unknown, fallback: string): string {
-  if (payload && typeof payload === "object" && "error" in payload && typeof (payload as { error?: unknown }).error === "string") {
-    return (payload as { error: string }).error;
-  }
-  return fallback;
-}
-
 async function readJsonResponse(response: Response): Promise<unknown> {
   try {
     return await response.json();
   } catch {
-    throw new Error("El servidor devolvió una respuesta no válida.");
+    throw new Error(invalidResponseMessage());
   }
 }
 
@@ -120,6 +117,29 @@ export default function Home() {
   const [loading, setLoading] = useState<LoadingOperation>(null);
   const [requestError, setRequestError] = useState<string>();
   const [evaluationError, setEvaluationError] = useState<string>();
+  const requestGuard = useRef(createSingleFlightGuard());
+
+  const startOperation = (operation: JourneyOperation) => {
+    if (!requestGuard.current.start(operation)) return false;
+    setLoading(operation);
+    return true;
+  };
+
+  const finishOperation = (operation: JourneyOperation) => {
+    requestGuard.current.finish(operation);
+    setLoading(null);
+  };
+
+  useEffect(() => {
+    if (journey.step === "home") return;
+    const targetId = journey.adaptation ? "adaptation-comparison" : "journey-stage";
+    const frame = window.requestAnimationFrame(() => {
+      const target = document.getElementById(targetId);
+      target?.scrollIntoView({ behavior: "smooth", block: "start" });
+      target?.focus({ preventScroll: true });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [journey.step, journey.adaptation]);
 
   const showGoal = () => {
     setRequestError(undefined);
@@ -131,12 +151,26 @@ export default function Home() {
     setGoalErrors((current) => ({ ...current, [key]: undefined }));
   };
 
+  const useDemoExample = () => {
+    if (loading) return;
+    setGoalForm({
+      skill: "Kubernetes",
+      professionalGoal: "Prepare for the CKA exam",
+      declaredLevel: "beginner",
+      weeklyHours: "6",
+      durationWeeks: "6",
+      learningPreference: "practice_first",
+    });
+    setGoalErrors({});
+    setRequestError(undefined);
+  };
+
   const requestDiagnosticQuestions = async () => {
     const parsedGoal = parseLearningGoal(goalForm);
     setGoalErrors(parsedGoal.errors);
     if (!parsedGoal.goal) return;
 
-    setLoading("questions");
+    if (!startOperation("questions")) return;
     setRequestError(undefined);
     try {
       const requestBody: GenerateDiagnosticRequest = { goal: parsedGoal.goal };
@@ -146,9 +180,9 @@ export default function Home() {
         body: JSON.stringify(requestBody),
       });
       const payload = await readJsonResponse(response);
-      if (!response.ok) throw new Error(getApiError(payload, "No fue posible crear el diagnóstico."));
+      if (!response.ok) throw new Error(getUserFacingApiError(response.status, payload));
       const validated = generateDiagnosticResponseSchema.safeParse(payload);
-      if (!validated.success) throw new Error("El diagnóstico recibido no tiene la estructura esperada.");
+      if (!validated.success) throw new Error(invalidResponseMessage());
 
       setAnswerErrors({});
       setJourney((current) => ({
@@ -168,9 +202,9 @@ export default function Home() {
         attempts: {},
       }));
     } catch (error) {
-      setRequestError(error instanceof Error ? error.message : "No fue posible crear el diagnóstico. Inténtalo de nuevo.");
+      setRequestError(error instanceof Error ? error.message : "The AI service is temporarily unavailable. Your progress has been preserved.");
     } finally {
-      setLoading(null);
+      finishOperation("questions");
     }
   };
 
@@ -199,7 +233,7 @@ export default function Home() {
     setAnswerErrors(errors);
     if (Object.keys(errors).length > 0) return;
 
-    setLoading("route");
+    if (!startOperation("route")) return;
     setRequestError(undefined);
     try {
       const requestBody: GenerateLearningRouteRequest = { goal: journey.goal, answers };
@@ -209,9 +243,9 @@ export default function Home() {
         body: JSON.stringify(requestBody),
       });
       const payload = await readJsonResponse(response);
-      if (!response.ok) throw new Error(getApiError(payload, "No fue posible generar la ruta."));
+      if (!response.ok) throw new Error(getUserFacingApiError(response.status, payload));
       const validated = generateLearningRouteResponseSchema.safeParse(payload);
-      if (!validated.success) throw new Error("La ruta recibida no tiene la estructura esperada.");
+      if (!validated.success) throw new Error(invalidResponseMessage());
 
       setJourney((current) => ({
         ...current,
@@ -227,9 +261,9 @@ export default function Home() {
         attempts: {},
       }));
     } catch (error) {
-      setRequestError(error instanceof Error ? error.message : "No fue posible generar la ruta. Inténtalo de nuevo.");
+      setRequestError(error instanceof Error ? error.message : "The AI service is temporarily unavailable. Your progress has been preserved.");
     } finally {
-      setLoading(null);
+      finishOperation("route");
     }
   };
 
@@ -257,7 +291,7 @@ export default function Home() {
 
     const routeBeforeAdaptation = journey.route;
     const submittedEvidence = journey.evidence;
-    setLoading("evidence");
+    if (!startOperation("evidence")) return;
     setEvaluationError(undefined);
     try {
       const requestBody: EvaluateEvidenceRequest = {
@@ -274,9 +308,9 @@ export default function Home() {
         body: JSON.stringify(requestBody),
       });
       const payload = await readJsonResponse(response);
-      if (!response.ok) throw new Error(getApiError(payload, "No fue posible evaluar la evidencia."));
+      if (!response.ok) throw new Error(getUserFacingApiError(response.status, payload));
       const validated = evaluateEvidenceResponseSchema.safeParse(payload);
-      if (!validated.success) throw new Error("La evaluación recibida no tiene la estructura esperada.");
+      if (!validated.success) throw new Error(invalidResponseMessage());
 
       const applied = applyAdaptation({
         route: routeBeforeAdaptation,
@@ -299,9 +333,9 @@ export default function Home() {
         attempts: { ...current.attempts, [activeSprint.id]: (current.attempts[activeSprint.id] ?? 0) + 1 },
       }));
     } catch (error) {
-      setEvaluationError(error instanceof Error ? error.message : "No fue posible evaluar la evidencia. Inténtalo de nuevo.");
+      setEvaluationError(error instanceof Error ? error.message : "The AI service is temporarily unavailable. Your progress has been preserved.");
     } finally {
-      setLoading(null);
+      finishOperation("evidence");
     }
   };
 
@@ -310,10 +344,26 @@ export default function Home() {
     void evaluateEvidence();
   };
 
+  const currentStage = journey.step === "goal"
+    ? 1
+    : journey.step === "diagnostic"
+      ? 2
+      : loading === "evidence" || journey.evidence.trim()
+        ? 4
+        : journey.evaluation && journey.adaptation
+          ? 5
+          : 3;
+  const demoFixturesEnabled = process.env.NODE_ENV === "development"
+    && process.env.NEXT_PUBLIC_ENABLE_DEMO_FIXTURES === "true";
+  const demoEvidence = demoFixturesEnabled && journey.route?.skill.toLowerCase().includes("kubernetes")
+    ? kubernetesPartialEvidence
+    : undefined;
+
   return <main className="min-h-screen overflow-x-hidden bg-[#fbfaf5] text-[#1d2928]">
-    <AppNavigation onHome={() => setJourney((current) => ({ ...current, step: "home" }))} onCreateRoute={showGoal} />
+    <AppNavigation isBusy={loading !== null} onHome={() => setJourney((current) => ({ ...current, step: "home" }))} onCreateRoute={showGoal} />
+    {journey.step !== "home" && <JourneyProgress currentStage={currentStage} />}
     {journey.step === "home" && <Landing onStart={showGoal} />}
-    {journey.step === "goal" && <LearningGoalForm values={goalForm} errors={goalErrors} onChange={updateGoal} onSubmit={submitGoal} onBack={() => setJourney((current) => ({ ...current, step: "home" }))} isLoading={loading === "questions"} requestError={requestError} onRetry={() => void requestDiagnosticQuestions()} />}
+    {journey.step === "goal" && <LearningGoalForm values={goalForm} errors={goalErrors} onChange={updateGoal} onSubmit={submitGoal} onBack={() => setJourney((current) => ({ ...current, step: "home" }))} onUseDemoExample={useDemoExample} isLoading={loading === "questions"} requestError={requestError} onRetry={() => void requestDiagnosticQuestions()} />}
     {journey.step === "diagnostic" && <DiagnosticForm questions={journey.questions} answers={journey.answers} errors={answerErrors} onAnswerChange={updateAnswer} onSubmit={submitDiagnostic} onBack={showGoal} isLoading={loading === "route"} requestError={requestError} onRetry={() => void generateLearningRoute()} />}
     {journey.step === "route" && journey.profile && journey.route && <LearningRouteView
       profile={journey.profile}
@@ -329,6 +379,8 @@ export default function Home() {
       onEvidenceChange={updateEvidence}
       onSubmitEvidence={submitEvidence}
       onEditGoal={showGoal}
+      demoEvidence={demoEvidence}
+      isBusy={loading !== null}
     />}
   </main>;
 }

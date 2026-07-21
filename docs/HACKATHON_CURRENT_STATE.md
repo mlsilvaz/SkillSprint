@@ -1,12 +1,12 @@
 # SkillSprint hackathon current state
 
-> Updated after phase 3. The complete adaptive demo flow—from goal and diagnosis through evidence evaluation, deterministic route adaptation, and explainable before/after comparison—is implemented.
+> Updated for final stabilization. The complete adaptive demo flow is implemented with five-stage guidance, resilient AI loading and error states, a health endpoint, deployment durations, and submission documentation.
 
 ## Implemented product flow
 
 1. Capture a professional learning goal.
 2. Generate three to five competency-oriented diagnostic questions with GPT-5.6.
-3. Generate a structured profile and a three-to-six-sprint route.
+3. Generate a structured profile and a three-to-four-sprint route.
 4. Show the active sprint, activities, practical challenge, expected evidence, and weighted rubric.
 5. Accept 20–15.000 characters of text, code, YAML, JSON, commands, or explanation.
 6. Evaluate every rubric criterion through GPT-5.6 structured output.
@@ -24,6 +24,7 @@ The backend exposes:
 - `POST /api/diagnostic-questions`;
 - `POST /api/learning-routes`;
 - `POST /api/evaluate-evidence`.
+- `GET /api/health`.
 
 All OpenAI operations share the native-fetch Responses API client in `lib/server/openai/responses.ts`. The endpoint is `https://api.openai.com/v1/responses`, the model is `process.env.OPENAI_MODEL?.trim() || "gpt-5.6"`, and the key is read only from `OPENAI_API_KEY` in server code. There is no model fallback.
 
@@ -60,4 +61,4 @@ The Kubernetes fixture targets CKA preparation. Its partial evidence has a corre
 
 ## Next milestone
 
-Stabilize the complete demo, improve presentation UX, deploy SkillSprint, and prepare the README, Devpost submission, and three-minute video.
+Deploy the stabilized build, execute the public smoke test, record the demo video, and submit the project to Devpost.

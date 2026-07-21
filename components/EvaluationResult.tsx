@@ -23,6 +23,6 @@ export function EvaluationResult({ evaluation, challenge }: { evaluation: Evalua
       <div><p className="font-mono text-[10px] font-bold tracking-[.14em] text-[#a14b35]">BRECHAS</p><ul className="mt-3 list-disc space-y-2 pl-5 text-sm">{evaluation.gaps.map((gap) => <li key={gap}>{gap}</li>)}</ul></div>
     </div>
     <div className="mt-7 border-t border-[#dce0d3] pt-5"><p className="font-bold">Retroalimentación general</p><p className="mt-2 leading-7 text-[#61706d]">{evaluation.feedback}</p></div>
-    <p className="mt-5 text-xs leading-5 text-[#7b8783]">Los puntajes asistidos por IA son formativos y no constituyen certificación profesional ni acreditación académica.</p>
+    <p className="mt-5 text-xs leading-5 text-[#66736f]">SkillSprint provides AI-assisted formative feedback. Results do not constitute professional certification or academic accreditation.</p>
   </section>;
 }

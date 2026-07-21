@@ -11,6 +11,7 @@ import { buildEvidenceEvaluationPrompt } from "@/lib/server/learning/prompts";
 import { checkInMemoryRateLimit } from "@/lib/server/rate-limit";
 import {
   createOpenAiJsonSchema,
+  getOpenAiClientErrorCode,
   logOpenAiFailure,
   OpenAiRequestError,
   requestStructuredOpenAiOutput,
@@ -42,7 +43,7 @@ export function createEvaluateEvidenceHandler(dependencies: EvaluateEvidenceDepe
     const rateLimit = checkRateLimit(`evaluate-evidence:${clientKey(request)}`);
     if (!rateLimit.allowed) {
       return NextResponse.json(
-        { error: "Has enviado demasiadas evaluaciones. Espera un momento antes de reintentar." },
+        { error: "Has enviado demasiadas evaluaciones. Espera un momento antes de reintentar.", code: "AI_USAGE_LIMIT" },
         { status: 429, headers: { "Retry-After": String(rateLimit.retryAfterSeconds) } },
       );
     }
@@ -51,12 +52,12 @@ export function createEvaluateEvidenceHandler(dependencies: EvaluateEvidenceDepe
     try {
       body = await request.json();
     } catch {
-      return NextResponse.json({ error: "La solicitud no contiene JSON válido." }, { status: 400 });
+      return NextResponse.json({ error: "La solicitud no contiene JSON válido.", code: "INVALID_INPUT" }, { status: 400 });
     }
 
     const input = evaluateEvidenceRequestSchema.safeParse(body);
     if (!input.success) {
-      return NextResponse.json({ error: "La evidencia o el sprint no cumplen el contrato de evaluación." }, { status: 400 });
+      return NextResponse.json({ error: "La evidencia o el sprint no cumplen el contrato de evaluación.", code: "INVALID_INPUT" }, { status: 400 });
     }
 
     try {
@@ -79,7 +80,7 @@ export function createEvaluateEvidenceHandler(dependencies: EvaluateEvidenceDepe
           result.telemetry,
         );
         logOpenAiFailure(operation, error, { validationReason: normalized.reason });
-        return NextResponse.json({ error: error.publicMessage }, { status: error.responseStatus });
+        return NextResponse.json({ error: error.publicMessage, code: getOpenAiClientErrorCode(error) }, { status: error.responseStatus });
       }
 
       if (normalized.scoreDifference >= 10) {
@@ -106,17 +107,17 @@ export function createEvaluateEvidenceHandler(dependencies: EvaluateEvidenceDepe
           result.telemetry,
         );
         logOpenAiFailure(operation, error);
-        return NextResponse.json({ error: error.publicMessage }, { status: error.responseStatus });
+        return NextResponse.json({ error: error.publicMessage, code: getOpenAiClientErrorCode(error) }, { status: error.responseStatus });
       }
 
       return NextResponse.json(validatedResponse.data);
     } catch (error) {
       if (error instanceof OpenAiRequestError) {
         logOpenAiFailure(operation, error, { evidenceLength: input.data.evidence.length });
-        return NextResponse.json({ error: error.publicMessage }, { status: error.responseStatus });
+        return NextResponse.json({ error: error.publicMessage, code: getOpenAiClientErrorCode(error) }, { status: error.responseStatus });
       }
       console.error("Evidence evaluation failed", { operation, category: "unexpected_error" });
-      return NextResponse.json({ error: "No fue posible evaluar la evidencia. Inténtalo de nuevo." }, { status: 500 });
+      return NextResponse.json({ error: "No fue posible evaluar la evidencia. Inténtalo de nuevo.", code: "AI_UNAVAILABLE" }, { status: 500 });
     }
   };
 }

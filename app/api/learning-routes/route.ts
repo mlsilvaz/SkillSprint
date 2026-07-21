@@ -5,19 +5,22 @@ import type { RouteRequest } from "@/lib/types";
 import { legacyLearningRouteSchema, legacyRouteRequestSchema, buildLegacyLearningRoutePrompt, validateLegacyLearningRoute } from "@/lib/server/learning/legacy";
 import { buildLearningRoutePrompt } from "@/lib/server/learning/prompts";
 import { validateLearningRouteOutput } from "@/lib/server/learning/validation";
-import { createOpenAiJsonSchema, logOpenAiFailure, OpenAiRequestError, requestStructuredOpenAiOutput } from "@/lib/server/openai/responses";
+import { createOpenAiJsonSchema, getOpenAiClientErrorCode, logOpenAiFailure, OpenAiRequestError, requestStructuredOpenAiOutput } from "@/lib/server/openai/responses";
 import { ADAPTIVE_LEARNING_ROUTE_OPENAI_CONFIG, OPENAI_TIMEOUT_MS } from "@/lib/server/openai/operation-config";
 
 const adaptiveRouteJsonSchema = createOpenAiJsonSchema(generateLearningRouteResponseSchema);
 const legacyRouteJsonSchema = createOpenAiJsonSchema(legacyLearningRouteSchema);
 
+export const runtime = "nodejs";
+export const maxDuration = 120;
+
 function openAiErrorResponse(operation: string, error: unknown) {
   if (error instanceof OpenAiRequestError) {
     logOpenAiFailure(operation, error);
-    return NextResponse.json({ error: error.publicMessage }, { status: error.responseStatus });
+    return NextResponse.json({ error: error.publicMessage, code: getOpenAiClientErrorCode(error) }, { status: error.responseStatus });
   }
   console.error("Learning route generation failed", { operation, category: "unexpected_error" });
-  return NextResponse.json({ error: "No fue posible generar la ruta. Inténtalo de nuevo." }, { status: 500 });
+  return NextResponse.json({ error: "No fue posible generar la ruta. Inténtalo de nuevo.", code: "AI_UNAVAILABLE" }, { status: 500 });
 }
 
 async function generateAdaptiveRoute(input: ReturnType<typeof generateLearningRouteRequestSchema.parse>) {
@@ -35,7 +38,7 @@ async function generateAdaptiveRoute(input: ReturnType<typeof generateLearningRo
     if (!validated.success) {
       const error = new OpenAiRequestError("schema_validation_failed", "OpenAI generó un diagnóstico o una ruta que no cumple la estructura esperada.", 502, 200, result.requestId, result.telemetry);
       logOpenAiFailure(operation, error);
-      return NextResponse.json({ error: error.publicMessage }, { status: error.responseStatus });
+      return NextResponse.json({ error: error.publicMessage, code: getOpenAiClientErrorCode(error) }, { status: error.responseStatus });
     }
 
     const response: GenerateLearningRouteResponse = validated.data;
@@ -60,7 +63,7 @@ async function generateLegacyRoute(input: RouteRequest) {
     if (!route) {
       const error = new OpenAiRequestError("schema_validation_failed", "OpenAI generó una ruta que no cumple la estructura esperada.", 502, 200, result.requestId, result.telemetry);
       logOpenAiFailure(operation, error);
-      return NextResponse.json({ error: error.publicMessage }, { status: error.responseStatus });
+      return NextResponse.json({ error: error.publicMessage, code: getOpenAiClientErrorCode(error) }, { status: error.responseStatus });
     }
     return NextResponse.json({ route, source: "ai" as const });
   } catch (error) {
@@ -73,7 +76,7 @@ export async function POST(request: Request) {
   try {
     body = await request.json();
   } catch {
-    return NextResponse.json({ error: "La solicitud no contiene JSON válido." }, { status: 400 });
+    return NextResponse.json({ error: "La solicitud no contiene JSON válido.", code: "INVALID_INPUT" }, { status: 400 });
   }
 
   const adaptiveRequest = generateLearningRouteRequestSchema.safeParse(body);
@@ -82,5 +85,5 @@ export async function POST(request: Request) {
   const legacyRequest = legacyRouteRequestSchema.safeParse(body);
   if (legacyRequest.success) return generateLegacyRoute(legacyRequest.data);
 
-  return NextResponse.json({ error: "La solicitud no cumple el contrato de generación de ruta." }, { status: 400 });
+  return NextResponse.json({ error: "La solicitud no cumple el contrato de generación de ruta.", code: "INVALID_INPUT" }, { status: 400 });
 }

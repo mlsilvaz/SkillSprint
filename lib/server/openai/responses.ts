@@ -18,6 +18,13 @@ export type OpenAiFailureCategory =
   | "invalid_generated_json"
   | "schema_validation_failed";
 
+export type OpenAiClientErrorCode =
+  | "AI_TIMEOUT"
+  | "AI_NOT_CONFIGURED"
+  | "AI_USAGE_LIMIT"
+  | "AI_UNAVAILABLE"
+  | "AI_INVALID_RESPONSE";
+
 export class OpenAiRequestError extends Error {
   constructor(
     public readonly category: OpenAiFailureCategory,
@@ -79,6 +86,16 @@ export function mapOpenAiHttpError(status: number): { message: string; responseS
   if (status === 429) return { message: "OpenAI rechazó la solicitud por cuota, saldo o límite de solicitudes.", responseStatus: 503 };
   if (status >= 500) return { message: "OpenAI presenta un error temporal. Inténtalo de nuevo más tarde.", responseStatus: 503 };
   return { message: "OpenAI no pudo procesar la solicitud.", responseStatus: 502 };
+}
+
+export function getOpenAiClientErrorCode(error: OpenAiRequestError): OpenAiClientErrorCode {
+  if (error.category === "timeout") return "AI_TIMEOUT";
+  if (error.category === "missing_api_key" || error.openAiStatus === 401) return "AI_NOT_CONFIGURED";
+  if (error.openAiStatus === 429) return "AI_USAGE_LIMIT";
+  if (error.category === "network_error" || (error.openAiStatus !== undefined && error.openAiStatus >= 500)) {
+    return "AI_UNAVAILABLE";
+  }
+  return "AI_INVALID_RESPONSE";
 }
 
 export function createOpenAiJsonSchema(schema: z.ZodType): Record<string, unknown> {

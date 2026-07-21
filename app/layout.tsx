@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "SkillPath | Guía para aprender una skill",
-  description: "Convierte una intención de aprendizaje en una ruta práctica.",
+  title: "SkillSprint | Evidence-based adaptive learning",
+  description: "Evidence-based adaptive learning for professionals, powered by GPT-5.6.",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
